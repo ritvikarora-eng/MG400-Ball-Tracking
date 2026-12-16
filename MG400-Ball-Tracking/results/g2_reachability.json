@@ -1,0 +1,36 @@
+{
+  "threshold_mm": 12.0,
+  "fps": 31.0,
+  "B": {
+    "sigma_z_clip_max_mm": 6.0,
+    "sigma_p_max_mm": 2.642611049971778,
+    "sigma_p_max_abs_diff_vs_log_mm": 8.881784197001252e-16,
+    "n_moving_frames": 88,
+    "coast_to_12mm_base_q_s": {
+      "min": 0.12903225806451613,
+      "median": 0.4838709677419355,
+      "max": 0.5161290322580645
+    },
+    "coast_to_12mm_max_q_s": {
+      "min": 0.12903225806451613,
+      "median": 0.3548387096774194,
+      "max": 0.3548387096774194
+    }
+  },
+  "C": {
+    "sigma_z_clip_max_mm": 7.5,
+    "sigma_p_max_mm": 3.146098713216796,
+    "sigma_p_max_abs_diff_vs_log_mm": 1.3322676295501878e-15,
+    "n_moving_frames": 67,
+    "coast_to_12mm_base_q_s": {
+      "min": 0.16129032258064516,
+      "median": 0.5806451612903225,
+      "max": 0.6129032258064516
+    },
+    "coast_to_12mm_max_q_s": {
+      "min": 0.16129032258064516,
+      "median": 0.3870967741935484,
+      "max": 0.3870967741935484
+    }
+  }
+}
