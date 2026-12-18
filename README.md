@@ -5,6 +5,7 @@ Uncertainty, a Runtime-Enforced Safe Workspace, and an Honest Evidence Ledger*
 (Abdalla & Arora, EECS 7V90 / MECH 6V95 / SYSM 6V80, UT Dallas, Fall 2026).
 
 Repository: https://github.com/ritvikarora-eng/MG400-Ball-Tracking
+Project page: https://ritvikarora-eng.github.io/MG400-Ball-Tracking/
 
 A webcam tracks a green ball rolled across a table; an adaptive Kalman filter estimates its
 position, velocity and uncertainty; a Dobot MG400 follows it. Every motion command must pass five

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictive Ball Tracking with a Desktop Robot Arm</title>
+<meta name="description" content="A webcam, an adaptive Kalman filter and a Dobot MG400 arm track a rolling ball. Every motion command must pass five logged trust gates. Course project, UT Dallas, Fall 2026.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1f2328;
+    --muted: #57606a;
+    --faint: #8c959f;
+    --line: #d8dee4;
+    --panel: #f6f8fa;
+    --bg: #ffffff;
+    --accent: #c75b12;
+    --accent-soft: #fdf1e8;
+    --good: #1a7f37;
+    --warn: #9a6700;
+    --bad: #cf222e;
+    --btn: #24292f;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 17px/1.65 "Noto Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  .narrow { max-width: 820px; margin: 0 auto; }
+
+  /* ---------- header ---------- */
+  header.hero { padding: 56px 0 28px; text-align: center; }
+  .kicker { font-size: 14px; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; margin: 0 0 14px; }
+  h1 {
+    font-size: clamp(28px, 4.6vw, 44px);
+    line-height: 1.18;
+    font-weight: 700;
+    margin: 0 auto 10px;
+    max-width: 860px;
+    letter-spacing: -0.01em;
+  }
+  .subtitle { font-size: clamp(17px, 2.3vw, 22px); color: var(--muted); margin: 0 auto 22px; max-width: 760px; line-height: 1.45; }
+  .authors { font-size: 20px; margin: 0 0 4px; }
+  .authors span { white-space: nowrap; margin: 0 10px; }
+  .affil { color: var(--muted); font-size: 16px; margin: 0 0 22px; }
+  .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--btn); color: #fff; border-radius: 999px;
+    padding: 9px 18px; font-size: 15px; font-weight: 500;
+  }
+  .btn:hover { background: #3a4048; text-decoration: none; }
+  .btn svg { width: 17px; height: 17px; fill: currentColor; }
+
+  /* ---------- sections ---------- */
+  section { padding: 30px 0; }
+  section + section { border-top: 1px solid var(--line); }
+  h2 { font-size: 28px; font-weight: 700; text-align: center; margin: 0 0 20px; letter-spacing: -0.005em; }
+  h3 { font-size: 20px; font-weight: 600; margin: 30px 0 10px; }
+  p { margin: 0 0 14px; }
+  .justify { text-align: justify; hyphens: auto; }
+  .caption { font-size: 15px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .caption b { color: var(--ink); font-weight: 600; }
+  figure { margin: 0; }
+  img { max-width: 100%; height: auto; display: block; }
+  video { width: 100%; display: block; background: #111; border-radius: 6px; }
+  .teaser video { border-radius: 8px; }
+  .note {
+    background: var(--accent-soft); border-left: 3px solid var(--accent);
+    padding: 10px 14px; border-radius: 4px; font-size: 15px; color: #5b3a1e; margin: 12px 0 0;
+  }
+
+  /* ---------- key numbers ---------- */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 6px 0 4px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 14px 12px; }
+  .stat .num { font-size: 26px; font-weight: 700; line-height: 1.15; }
+  .stat .num small { font-size: 15px; font-weight: 500; color: var(--muted); }
+  .stat .lbl { font-size: 14px; color: var(--muted); line-height: 1.4; margin-top: 6px; }
+
+  /* ---------- method ---------- */
+  .setup { display: grid; grid-template-columns: 300px 1fr; gap: 26px; align-items: start; }
+  .setup img { border-radius: 6px; border: 1px solid var(--line); }
+  .gates { list-style: none; padding: 0; margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+  .gates li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14.5px; line-height: 1.45; background: #fff; }
+  .gates li b { display: block; font-size: 15.5px; margin-bottom: 2px; }
+  .gates li.safety { border-color: #f0b8b8; background: #fff6f6; }
+  .fig-panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+
+  /* ---------- video comparisons ---------- */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 22px; }
+  .pair .lab { font-size: 14px; font-weight: 600; margin: 0 0 6px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .trial { font-size: 15px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+
+  /* ---------- results ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 210px; }
+  thead th { font-weight: 600; border-bottom: 2px solid var(--ink); white-space: normal; vertical-align: bottom; width: 20%; }
+  thead th .sub { display: block; font-weight: 400; font-size: 13px; color: var(--muted); line-height: 1.35; }
+  td.hi { font-weight: 700; color: var(--good); }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ledger { list-style: none; padding: 0; margin: 0 auto; }
+  .ledger li { display: grid; grid-template-columns: 128px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; }
+  .tag { font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 2px 10px; height: fit-content; text-align: center; }
+  .tag.ok { background: #dafbe1; color: var(--good); }
+  .tag.once { background: #fff8c5; color: var(--warn); }
+  .tag.no { background: #ffebe9; color: var(--bad); }
+
+  /* ---------- links + bibtex ---------- */
+  .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .links a { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; color: var(--ink); display: block; }
+  .links a:hover { border-color: var(--accent); text-decoration: none; }
+  .links a b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .links a span { color: var(--muted); font-size: 14.5px; }
+  .bib { position: relative; }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px; overflow-x: auto; font: 13.5px/1.55 "JetBrains Mono", ui-monospace, Menlo, monospace; margin: 0;
+  }
+  .copy {
+    position: absolute; top: 10px; right: 10px; border: 1px solid var(--line); background: #fff;
+    border-radius: 6px; font: 500 13px "Noto Sans", sans-serif; padding: 4px 10px; cursor: pointer; color: var(--ink);
+  }
+  .copy:hover { border-color: var(--faint); }
+  footer { padding: 28px 0 44px; text-align: center; color: var(--faint); font-size: 14px; border-top: 1px solid var(--line); }
+
+  @media (max-width: 760px) {
+    body { font-size: 16px; }
+    header.hero { padding-top: 36px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .setup, .grid2 { grid-template-columns: 1fr; }
+    .setup img { max-width: 340px; margin: 0 auto; }
+    .ledger li { grid-template-columns: 1fr; gap: 6px; }
+    .ledger .tag { justify-self: start; }
+    .justify { text-align: left; }
+    table { font-size: 14px; }
+    th, td { padding: 7px 6px; }
+    th:first-child, td:first-child { min-width: 118px; }
+  }
+  @media (max-width: 520px) {
+    .pair { grid-template-columns: 1fr; }
+    .authors span { display: block; margin: 0; }
+    .stat .num { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Trustworthy AI for Autonomous Systems &middot; Course project, Fall 2026</p>
+    <h1>Predictive Ball Tracking with a Desktop Robot Arm</h1>
+    <p class="subtitle">Calibrated Uncertainty, a Runtime-Enforced Safe Workspace, and an Honest Evidence Ledger</p>
+    <p class="authors"><span>Ammar Abdalla</span><span>Ritvik Arora</span></p>
+    <p class="affil">The University of Texas at Dallas &middot; EECS 7V90 / MECH 6V95 / SYSM 6V80</p>
+    <div class="buttons">
+      <a class="btn" href="paper.pdf">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l6 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm7 1.5V9h5.5L13 3.5zM8 13h8v1.6H8V13zm0 3.4h8V18H8v-1.6z"/></svg>
+        Paper
+      </a>
+      <a class="btn" href="https://github.com/ritvikarora-eng/MG400-Ball-Tracking">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn" href="https://github.com/ritvikarora-eng/MG400-Ball-Tracking/tree/main/data">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C7 2 3 3.8 3 6v12c0 2.2 4 4 9 4s9-1.8 9-4V6c0-2.2-4-4-9-4zm0 2c4.4 0 7 1.4 7 2s-2.6 2-7 2-7-1.4-7-2 2.6-2 7-2zM5 9.1C6.7 9.7 9.2 10 12 10s5.3-.3 7-.9V12c0 .6-2.6 2-7 2s-7-1.4-7-2V9.1zm0 6C6.7 15.7 9.2 16 12 16s5.3-.3 7-.9V18c0 .6-2.6 2-7 2s-7-1.4-7-2v-2.9z"/></svg>
+        Data
+      </a>
+    </div>
+  </div>
+</header>
+
+<section class="teaser" style="padding-top: 8px; border-top: 0;">
+  <div class="wrap narrow">
+    <video autoplay muted loop playsinline preload="auto" poster="videos/teaser.jpg">
+      <source src="videos/teaser.mp4" type="video/mp4">
+      Your browser does not support the video tag.
+    </video>
+    <p class="caption">A webcam tracks a green ball rolling down a rail and a Dobot MG400 arm follows it. <b>Left:</b> the arm is aimed at the latest raw detection. <b>Right:</b> it is aimed at a Kalman-filtered estimate. These clips are prototype trials recorded on 1&nbsp;Nov.&nbsp;2026; the analysed hardware runs are from 16&nbsp;Nov. (see Results).</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2>Abstract</h2>
+    <p class="justify">A robot that intercepts a moving object must act on a camera, a motion model and a stale view of its own pose, so its commands can be wrong in ways that matter. We build a pipeline in which a webcam tracks a rolling ball, an adaptive Kalman filter estimates its position, velocity and uncertainty, and a Dobot MG400 arm follows it, and we define trust at the level of the <em>command</em>: a command is trusted only if it passes explicit, logged checks on input validity, calibrated uncertainty, data freshness, a safe workspace and fail-safe behaviour. We report three hardware runs (raw-target <code>MovL</code>, Kalman-lead <code>MovL</code>, adaptive Kalman with streamed <code>ServoP</code>) and an offline replay of the same logs. Robot feedback was fresh in every frame (median age 3.1&ndash;3.7&nbsp;ms, maximum 7.8&nbsp;ms). Streaming commands at 30&nbsp;Hz reduced the median ball-to-arm distance during a roll from 325&nbsp;mm to 10.5&nbsp;mm, but the runs differ in several factors at once, so this is evidence for the mechanism, not an ablation. The offline replay isolates the estimator: at a 0.2&nbsp;s horizon the Kalman estimate predicts the ball's position with a median error of 10.2&nbsp;mm, against 60.2&nbsp;mm for the latest raw detection and 18.3&nbsp;mm for a raw finite-difference lead. The filter's normalised innovation squared averaged 1.7&ndash;2.2 while the ball moved (ideal: 2), and the workspace gate, which does not depend on the estimator, caught a real 30&nbsp;mm overshoot that brought the arm within 6.2&nbsp;mm of the polygon edge. Two of the five trust gates never fired in these runs, we have one run per configuration, and we state exactly which claims that leaves unsupported.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Key Results</h2>
+    <div class="stats">
+      <div class="stat"><div class="num">325 &rarr; 10.5 <small>mm</small></div><div class="lbl">Median ball-to-arm distance while the ball rolled: arrival-gated <code>MovL</code> (run A) vs. 30&nbsp;Hz <code>ServoP</code> streaming (run C)</div></div>
+      <div class="stat"><div class="num">10.2 <small>vs</small> 60.2 <small>mm</small></div><div class="lbl">Median error predicting the ball 0.2&nbsp;s ahead: Kalman estimate vs. latest raw detection (offline replay)</div></div>
+      <div class="stat"><div class="num">1.7&ndash;2.2</div><div class="lbl">Mean normalised innovation squared while the ball moved. A calibrated 2-D filter gives 2</div></div>
+      <div class="stat"><div class="num">6.2 <small>mm</small></div><div class="lbl">Closest the arm came to the workspace edge during a real 30&nbsp;mm overshoot. The safety gate paused commands</div></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Method</h2>
+    <div class="setup">
+      <figure>
+        <img src="images/setup_photo.jpg" alt="Lab bench with a webcam on a tripod, a host PC, a Dobot MG400 arm and a green ball on the table" width="1220" height="1230" loading="lazy">
+        <figcaption class="caption">The setup: webcam on a tripod (top left), host PC, MG400 arm and the green ball.</figcaption>
+      </figure>
+      <div>
+        <p>A 640&times;480 webcam (about 31&nbsp;fps) finds the green ball by colour and shape. Six calibration stickers with known robot coordinates map image pixels to robot XY, and the same six points define the arm's workspace polygon.</p>
+        <p>An adaptive constant-velocity Kalman filter estimates the ball's position, velocity and uncertainty. It raises its process noise when innovations are large, so it can follow a ball that speeds up or bounces.</p>
+        <p>We define trust at the level of each motion command. A command reaches the arm only if it passes five explicit gates, and every gate logs its decision:</p>
+      </div>
+    </div>
+    <ul class="gates">
+      <li><b>G1 &middot; Admission</b>Rejects detections that jump more than 80&nbsp;mm or fail the Kalman innovation test.</li>
+      <li><b>G2 &middot; Uncertainty</b>Meant to block commands while position uncertainty &sigma;<sub>p</sub> &gt; 12&nbsp;mm.</li>
+      <li><b>G3 &middot; Freshness</b>Target younger than 80&nbsp;ms and robot pose younger than 100&nbsp;ms.</li>
+      <li class="safety"><b>G4 &middot; Safe workspace</b>Target, current arm position and straight path must lie 10&nbsp;mm inside the polygon. Does not use the estimator.</li>
+      <li><b>G5 &middot; Fault monitor</b>On a robot error code, clears the error and re-enables the arm.</li>
+    </ul>
+    <figure class="fig-panel" style="margin-top: 22px;">
+      <img src="images/pipeline.png" alt="Pipeline diagram: camera, blob detection, calibration, G1, Kalman filter, then gates G2, G3, G4, ServoP and the MG400, with a fail-safe hold path and a G5 fault monitor" width="1625" height="550" loading="lazy">
+    </figure>
+    <p class="caption">Pipeline with five trust gates. Orange boxes can reject or block; the red box (G4) is the safety-critical monitor. Dashed lines are fail-safe and fault paths.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Videos: Raw Target vs. Kalman Target</h2>
+    <p class="narrow caption" style="text-align:center; margin: -8px auto 22px;">Three prototype trials of each kind, recorded on 1&nbsp;Nov.&nbsp;2026 with an earlier version of the pipeline. The overlay shows the detection (green box), the ball's position in robot coordinates (plus velocity and speed for the Kalman trials), and whether the ball is being tracked.</p>
+    <div class="narrow">
+      <p class="trial">Trial 1</p>
+      <div class="pair">
+        <div><p class="lab"><span class="dot" style="background:#8c959f"></span>Raw detection target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/raw_1.jpg"><source src="videos/raw_1.mp4" type="video/mp4"></video></div>
+        <div><p class="lab"><span class="dot" style="background:#c75b12"></span>Kalman-filtered target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/kalman_1.jpg"><source src="videos/kalman_1.mp4" type="video/mp4"></video></div>
+      </div>
+      <p class="trial">Trial 2</p>
+      <div class="pair">
+        <div><p class="lab"><span class="dot" style="background:#8c959f"></span>Raw detection target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/raw_2.jpg"><source src="videos/raw_2.mp4" type="video/mp4"></video></div>
+        <div><p class="lab"><span class="dot" style="background:#c75b12"></span>Kalman-filtered target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/kalman_2.jpg"><source src="videos/kalman_2.mp4" type="video/mp4"></video></div>
+      </div>
+      <p class="trial">Trial 3</p>
+      <div class="pair" style="margin-bottom: 0;">
+        <div><p class="lab"><span class="dot" style="background:#8c959f"></span>Raw detection target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/raw_3.jpg"><source src="videos/raw_3.mp4" type="video/mp4"></video></div>
+        <div><p class="lab"><span class="dot" style="background:#c75b12"></span>Kalman-filtered target</p>
+          <video autoplay muted loop playsinline preload="metadata" poster="videos/kalman_3.jpg"><source src="videos/kalman_3.mp4" type="video/mp4"></video></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Results</h2>
+    <p class="narrow">On 16&nbsp;Nov.&nbsp;2026 we recorded one run in each of three configurations. In every run the ball was rolled by hand from outside the workspace, so the arm starts about 600&nbsp;mm behind it by design.</p>
+    <div class="narrow table-scroll">
+      <table>
+        <thead><tr><th></th><th>Run A<span class="sub">raw target, <code>MovL</code></span></th><th>Run B<span class="sub">Kalman + 0.1&nbsp;s lead, <code>MovL</code></span></th><th>Run C<span class="sub">adaptive Kalman, <code>ServoP</code> at 30&nbsp;Hz</span></th></tr></thead>
+        <tbody>
+          <tr><td>Lag while rolling, median (mm)</td><td>325</td><td>151</td><td class="hi">10.5</td></tr>
+          <tr><td>Lag while rolling, mean (mm)</td><td>274</td><td>153</td><td class="hi">24.2</td></tr>
+          <tr><td>Effective latency (s)</td><td>0.97</td><td>0.95</td><td class="hi">0.10</td></tr>
+          <tr><td>Commands while rolling</td><td>1</td><td>4</td><td class="hi">58</td></tr>
+          <tr><td>First within 15&nbsp;mm (s)</td><td>3.17</td><td>4.18</td><td class="hi">1.12</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="caption narrow">Closed-loop results, one run per configuration. All three had fresh robot feedback (3&ndash;4&nbsp;ms), so the lag in A and B came from how commands were scheduled, not from stale feedback. The runs differ in several factors at once, so this is not a single-factor ablation.</p>
+
+    <div class="grid2" style="margin-top: 26px;">
+      <figure class="fig-panel">
+        <img src="images/fig_lag.png" alt="Ball-to-arm distance over time for runs A, B and C" width="1074" height="703" loading="lazy">
+        <figcaption class="caption"><b>Lag over time.</b> Ball-to-arm XY distance in the three runs. The initial gap is the ball starting outside the workspace, where motion is blocked.</figcaption>
+      </figure>
+      <figure class="fig-panel">
+        <img src="images/fig_prediction.png" alt="Prediction error against horizon for hold, raw plus velocity, and Kalman predictors" width="1067" height="703" loading="lazy">
+        <figcaption class="caption"><b>Does the filter predict better?</b> Offline replay of the logs: median error against horizon, with block-bootstrap 95% intervals. At 0.2&nbsp;s: hold 60.2, raw + velocity 18.3, Kalman 10.2&nbsp;mm.</figcaption>
+      </figure>
+    </div>
+
+    <figure class="fig-panel" style="margin-top: 22px;">
+      <img src="images/fig_paths.png" alt="Top view of ball and arm paths for the three runs with the workspace polygon and its 10 mm inset" width="1754" height="886" loading="lazy">
+      <figcaption class="caption"><b>Paths.</b> Top view of the ball path (solid) and arm path (dashed). Grey: calibration polygon; red dashed: the 10&nbsp;mm inset used by the safety gate; black square: home pose.</figcaption>
+    </figure>
+
+    <div class="grid2" style="margin-top: 22px;">
+      <figure class="fig-panel">
+        <img src="images/fig_nis.png" alt="Normalised innovation squared per frame for runs B and C" width="1077" height="703" loading="lazy">
+        <figcaption class="caption"><b>Is the uncertainty calibrated?</b> Normalised innovation squared per accepted frame. Mean while moving: 2.23 (B) and 1.66 (C); a consistent filter gives 2.</figcaption>
+      </figure>
+      <figure class="fig-panel">
+        <img src="images/fig_overshoot.png" alt="Run C overshoot: the arm passes the stopping ball by 30 mm and enters the 10 mm margin while commands pause" width="1073" height="827" loading="lazy">
+        <figcaption class="caption"><b>The safety gate at work.</b> In run C the arm overshoots the stopping ball by 30&nbsp;mm and enters the 10&nbsp;mm margin. Tracking commands pause until the arm is back inside.</figcaption>
+      </figure>
+    </div>
+
+    <h3 class="narrow">What the evidence supports, and what it doesn't</h3>
+    <ul class="ledger narrow">
+      <li><span class="tag ok">Supported</span><span>Robot feedback was fresh in every frame (median 3.1&ndash;3.7&nbsp;ms, max 7.8&nbsp;ms), and streaming commands removed most of the lag.</span></li>
+      <li><span class="tag ok">Supported</span><span>Offline, the Kalman estimate predicts the ball about six times more accurately than the latest raw detection at a 0.2&nbsp;s horizon.</span></li>
+      <li><span class="tag once">Supported once</span><span>The workspace gate stopped commands during a real overshoot. Decomposing the overshoot showed it came from the arm's response, not the estimator.</span></li>
+      <li><span class="tag no">Not shown</span><span>That the filter improved closed-loop tracking: one run per configuration, and the configurations differ in several factors.</span></li>
+      <li><span class="tag no">Not shown</span><span>That the freshness and uncertainty gates work. The freshness gate never fired, and the uncertainty gate cannot fire as built because it checks the post-update uncertainty, which stays below its 12&nbsp;mm limit.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Related Links</h2>
+    <div class="links">
+      <a href="paper.pdf"><b>Paper (PDF)</b><span>Full 12-page IEEE-format report</span></a>
+      <a href="https://github.com/ritvikarora-eng/MG400-Ball-Tracking"><b>Source code</b><span>Filter, safety geometry, analysis scripts and tests</span></a>
+      <a href="https://github.com/ritvikarora-eng/MG400-Ball-Tracking/tree/main/data"><b>Hardware logs</b><span>Per-frame logs and event sheets from the three runs</span></a>
+      <a href="https://github.com/ritvikarora-eng/MG400-Ball-Tracking/tree/main/src/experiments"><b>Robot scripts</b><span>The exact scripts that produced the logged runs</span></a>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap narrow">
+    <h2>BibTeX</h2>
+    <div class="bib">
+      <button class="copy" type="button" id="copyBib">Copy</button>
+<pre id="bibtex">@misc{abdalla2026mg400,
+  title  = {Predictive Ball Tracking with a Desktop Robot Arm: Calibrated
+            Uncertainty, a Runtime-Enforced Safe Workspace, and an
+            Honest Evidence Ledger},
+  author = {Abdalla, Ammar and Arora, Ritvik},
+  year   = {2026},
+  note   = {Course project, EECS 7V90 / MECH 6V95 / SYSM 6V80,
+            The University of Texas at Dallas},
+  url    = {https://github.com/ritvikarora-eng/MG400-Ball-Tracking}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Ammar Abdalla and Ritvik Arora &middot; UT Dallas, Fall 2026 &middot; Page layout inspired by the Nerfies project page.</div>
+</footer>
+
+<script>
+  (function () {
+    var btn = document.getElementById('copyBib');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var text = document.getElementById('bibtex').textContent;
+      function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1500); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    });
+  })();
+</script>
+</body>
+</html>
