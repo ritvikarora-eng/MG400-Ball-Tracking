@@ -111,8 +111,8 @@
   td.hi { font-weight: 700; color: var(--good); }
   .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .ledger { list-style: none; padding: 0; margin: 0 auto; }
-  .ledger li { display: grid; grid-template-columns: 128px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; }
-  .tag { font-size: 12.5px; font-weight: 600; border-radius: 999px; padding: 2px 10px; height: fit-content; text-align: center; }
+  .ledger li { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15.5px; line-height: 1.5; }
+  .tag { font-size: 12.5px; font-weight: 600; border-radius: 8px; padding: 3px 10px; line-height: 1.35; height: fit-content; text-align: center; }
   .tag.ok { background: #dafbe1; color: var(--good); }
   .tag.once { background: #fff8c5; color: var(--warn); }
   .tag.no { background: #ffebe9; color: var(--bad); }
@@ -187,7 +187,7 @@
       <source src="videos/teaser.mp4" type="video/mp4">
       Your browser does not support the video tag.
     </video>
-    <p class="caption">A webcam tracks a green ball rolling down a rail and a Dobot MG400 arm follows it. <b>Left:</b> the arm is aimed at the latest raw detection. <b>Right:</b> it is aimed at a Kalman-filtered estimate. These clips are prototype trials recorded on 1&nbsp;Nov.&nbsp;2026; the analysed hardware runs are from 16&nbsp;Nov. (see Results).</p>
+    <p class="caption">A webcam tracks a rolling green ball and a Dobot MG400 arm follows it. <b>Left:</b> the arm is aimed at the latest raw detection. <b>Right:</b> it is aimed at a Kalman-filtered estimate. These clips are prototype trials recorded on 1&nbsp;Nov.&nbsp;2026; the analysed hardware runs are from 16&nbsp;Nov. (see Results).</p>
   </div>
 </section>
 
@@ -205,7 +205,7 @@
       <div class="stat"><div class="num">325 &rarr; 10.5 <small>mm</small></div><div class="lbl">Median ball-to-arm distance while the ball rolled: arrival-gated <code>MovL</code> (run A) vs. 30&nbsp;Hz <code>ServoP</code> streaming (run C)</div></div>
       <div class="stat"><div class="num">10.2 <small>vs</small> 60.2 <small>mm</small></div><div class="lbl">Median error predicting the ball 0.2&nbsp;s ahead: Kalman estimate vs. latest raw detection (offline replay)</div></div>
       <div class="stat"><div class="num">1.7&ndash;2.2</div><div class="lbl">Mean normalised innovation squared while the ball moved. A calibrated 2-D filter gives 2</div></div>
-      <div class="stat"><div class="num">6.2 <small>mm</small></div><div class="lbl">Closest the arm came to the workspace edge during a real 30&nbsp;mm overshoot. The safety gate paused commands</div></div>
+      <div class="stat"><div class="num">6.2 <small>mm</small></div><div class="lbl">Closest the arm came to the polygon edge during a real 30&nbsp;mm overshoot. The workspace gate paused commands</div></div>
     </div>
   </div>
 </section>
@@ -220,14 +220,14 @@
       </figure>
       <div>
         <p>A 640&times;480 webcam (about 31&nbsp;fps) finds the green ball by colour and shape. Six calibration stickers with known robot coordinates map image pixels to robot XY, and the same six points define the arm's workspace polygon.</p>
-        <p>An adaptive constant-velocity Kalman filter estimates the ball's position, velocity and uncertainty. It raises its process noise when innovations are large, so it can follow a ball that speeds up or bounces.</p>
+        <p>An adaptive constant-velocity Kalman filter estimates the ball's position, velocity and uncertainty. It raises its process noise when innovations are large, which lets a constant-velocity model follow a manoeuvring ball.</p>
         <p>We define trust at the level of each motion command. A command reaches the arm only if it passes five explicit gates, and every gate logs its decision:</p>
       </div>
     </div>
     <ul class="gates">
       <li><b>G1 &middot; Admission</b>Rejects detections that jump more than 80&nbsp;mm or fail the Kalman innovation test.</li>
       <li><b>G2 &middot; Uncertainty</b>Meant to block commands while position uncertainty &sigma;<sub>p</sub> &gt; 12&nbsp;mm.</li>
-      <li><b>G3 &middot; Freshness</b>Target younger than 80&nbsp;ms and robot pose younger than 100&nbsp;ms.</li>
+      <li><b>G3 &middot; Freshness</b>Target younger than 80&nbsp;ms (0.30&nbsp;s in runs A and B) and robot pose younger than 100&nbsp;ms (not checked in run B).</li>
       <li class="safety"><b>G4 &middot; Safe workspace</b>Target, current arm position and straight path must lie 10&nbsp;mm inside the polygon. Does not use the estimator.</li>
       <li><b>G5 &middot; Fault monitor</b>On a robot error code, clears the error and re-enables the arm.</li>
     </ul>
@@ -276,15 +276,15 @@
       <table>
         <thead><tr><th></th><th>Run A<span class="sub">raw target, <code>MovL</code></span></th><th>Run B<span class="sub">Kalman + 0.1&nbsp;s lead, <code>MovL</code></span></th><th>Run C<span class="sub">adaptive Kalman, <code>ServoP</code> at 30&nbsp;Hz</span></th></tr></thead>
         <tbody>
-          <tr><td>Lag while rolling, median (mm)</td><td>325</td><td>151</td><td class="hi">10.5</td></tr>
-          <tr><td>Lag while rolling, mean (mm)</td><td>274</td><td>153</td><td class="hi">24.2</td></tr>
+          <tr><td>Lag, median (mm)</td><td>325</td><td>151</td><td class="hi">10.5</td></tr>
+          <tr><td>Lag, mean (mm)</td><td>274</td><td>153</td><td class="hi">24.2</td></tr>
           <tr><td>Effective latency (s)</td><td>0.97</td><td>0.95</td><td class="hi">0.10</td></tr>
-          <tr><td>Commands while rolling</td><td>1</td><td>4</td><td class="hi">58</td></tr>
-          <tr><td>First within 15&nbsp;mm (s)</td><td>3.17</td><td>4.18</td><td class="hi">1.12</td></tr>
+          <tr><td>Commands in window</td><td>1</td><td>4</td><td class="hi">58</td></tr>
+          <tr><td>First &le;15&nbsp;mm (s)</td><td>3.17</td><td>4.18</td><td class="hi">1.12</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="caption narrow">Closed-loop results, one run per configuration. All three had fresh robot feedback (3&ndash;4&nbsp;ms), so the lag in A and B came from how commands were scheduled, not from stale feedback. The runs differ in several factors at once, so this is not a single-factor ablation.</p>
+    <p class="caption narrow">Closed-loop results, one run per configuration. Lag is the ball-to-arm XY distance in the engaged window: from when the arm leaves home until the ball slows below 30&nbsp;mm/s. Runs A and B had fresh feedback (3&ndash;4&nbsp;ms) yet still trailed the ball: arrival-gated commanding, not stale feedback, was the main source of lag. The runs differ in several factors at once, so this is not a single-factor ablation.</p>
 
     <div class="grid2" style="margin-top: 26px;">
       <figure class="fig-panel">
@@ -293,19 +293,19 @@
       </figure>
       <figure class="fig-panel">
         <img src="images/fig_prediction.png" alt="Prediction error against horizon for hold, raw plus velocity, and Kalman predictors" width="1067" height="703" loading="lazy">
-        <figcaption class="caption"><b>Does the filter predict better?</b> Offline replay of the logs: median error against horizon, with block-bootstrap 95% intervals. At 0.2&nbsp;s: hold 60.2, raw + velocity 18.3, Kalman 10.2&nbsp;mm.</figcaption>
+        <figcaption class="caption"><b>Does the filter predict better?</b> Offline replay of the logs: median error against horizon (pooled over runs, ball &gt;100&nbsp;mm/s), with block-bootstrap 95% intervals. At 0.2&nbsp;s: hold 60.2, raw + velocity 18.3, Kalman 10.2&nbsp;mm.</figcaption>
       </figure>
     </div>
 
     <figure class="fig-panel" style="margin-top: 22px;">
       <img src="images/fig_paths.png" alt="Top view of ball and arm paths for the three runs with the workspace polygon and its 10 mm inset" width="1754" height="886" loading="lazy">
-      <figcaption class="caption"><b>Paths.</b> Top view of the ball path (solid) and arm path (dashed). Grey: calibration polygon; red dashed: the 10&nbsp;mm inset used by the safety gate; black square: home pose.</figcaption>
+      <figcaption class="caption"><b>Paths.</b> Top view of the ball path (solid) and reported arm (TCP) path (dashed). Grey: calibration polygon; red dashed: the 10&nbsp;mm inset used by the safety gate; black square: home pose.</figcaption>
     </figure>
 
     <div class="grid2" style="margin-top: 22px;">
       <figure class="fig-panel">
         <img src="images/fig_nis.png" alt="Normalised innovation squared per frame for runs B and C" width="1077" height="703" loading="lazy">
-        <figcaption class="caption"><b>Is the uncertainty calibrated?</b> Normalised innovation squared per accepted frame. Mean while moving: 2.23 (B) and 1.66 (C); a consistent filter gives 2.</figcaption>
+        <figcaption class="caption"><b>Is the uncertainty calibrated?</b> Normalised innovation squared per accepted frame. Mean with the ball moving above 100&nbsp;mm/s: 2.23 (B) and 1.66 (C); a consistent filter gives 2.</figcaption>
       </figure>
       <figure class="fig-panel">
         <img src="images/fig_overshoot.png" alt="Run C overshoot: the arm passes the stopping ball by 30 mm and enters the 10 mm margin while commands pause" width="1073" height="827" loading="lazy">
@@ -315,12 +315,16 @@
 
     <h3 class="narrow">What the evidence supports, and what it doesn't</h3>
     <ul class="ledger narrow">
-      <li><span class="tag ok">Supported</span><span>Robot feedback was fresh in every frame (median 3.1&ndash;3.7&nbsp;ms, max 7.8&nbsp;ms), and streaming commands removed most of the lag.</span></li>
-      <li><span class="tag ok">Supported</span><span>Offline, the Kalman estimate predicts the ball about six times more accurately than the latest raw detection at a 0.2&nbsp;s horizon.</span></li>
-      <li><span class="tag once">Supported once</span><span>The workspace gate stopped commands during a real overshoot. Decomposing the overshoot showed it came from the arm's response, not the estimator.</span></li>
-      <li><span class="tag no">Not shown</span><span>That the filter improved closed-loop tracking: one run per configuration, and the configurations differ in several factors.</span></li>
-      <li><span class="tag no">Not shown</span><span>That the freshness and uncertainty gates work. The freshness gate never fired, and the uncertainty gate cannot fire as built because it checks the post-update uncertainty, which stays below its 12&nbsp;mm limit.</span></li>
+      <li><span class="tag ok">Supported</span><span><b>No motion while the ball is outside the calibrated region.</b> Run A flagged 17 frames and sent no command until the first allowed frame; run C blocked 13 frames before the target entered.</span></li>
+      <li><span class="tag ok">Supported; gate untriggered</span><span><b>The pose used for decisions is fresh.</b> Median age 3.1&ndash;3.7&nbsp;ms, max 7.8&nbsp;ms in all runs. The freshness gate itself never fired, and run B does not check it.</span></li>
+      <li><span class="tag once">Supported in C</span><span><b>The reported uncertainty is usable as a trust signal.</b> Mean NIS while moving 2.23 (B) and 1.66 (C) vs. 2 expected; tail exceedances 12.6% (B) and 3.0% (C) vs. 5%. Over-confident tail in B; conservative at rest.</span></li>
+      <li><span class="tag once">Supported offline only</span><span><b>The filter predicts better than the raw target.</b> Median 0.2&nbsp;s error 10.2&nbsp;mm vs. 60.2&nbsp;mm (hold) and 18.3&nbsp;mm (raw lead); the ordering holds in every run.</span></li>
+      <li><span class="tag no">Unreachable as implemented</span><span><b>The arm will not act on an uncertain estimate.</b> G2 checks the post-update uncertainty, which peaked at 3.1&nbsp;mm and is capped at 7.5&nbsp;mm by design, so its 12&nbsp;mm limit can never trigger.</span></li>
+      <li><span class="tag once">Supported (one event)</span><span><b>The arm stays in the safe region even when it overshoots.</b> In run C the arm reached 6.2&nbsp;mm from the edge and commands paused for about 0.13&nbsp;s.</span></li>
+      <li><span class="tag once">Supported (one event)</span><span><b>Controller faults are detected and recovered.</b> Run C had one <code>ServoP</code> error, recovered in 2.02&nbsp;s before the ball appeared; its cause was not fixed.</span></li>
+      <li><span class="tag once">Mostly</span><span><b>Every decision can be reconstructed.</b> Per-frame logs and events exist for all runs, but run B's 118 repeated events clutter its log and rejected frames are not logged.</span></li>
     </ul>
+    <p class="caption narrow" style="margin-top: 12px;">Evidence ledger from the report. We have one run per configuration and the configurations differ in several factors at once, so we cannot claim that the filter improved closed-loop tracking.</p>
   </div>
 </section>
 
